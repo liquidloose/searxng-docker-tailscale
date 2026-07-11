@@ -1,0 +1,35 @@
+services:
+  tailscale:
+    image: ghcr.io/tailscale/tailscale:v1.78.3
+    hostname: ${TAILSCALE_MAGICDNS_HOSTNAME}
+    ports:
+      - "8888:8080" # Maps your host's port 8888 to SearXNG's port 8080 via Tailscale
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+      TS_EXTRA_ARGS: ${TS_EXTRA_ARGS:-}
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+      - ./serve.json:/config/serve.json:ro
+
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    restart: unless-stopped
+
+  searxng:
+    network_mode: "service:tailscale" # Routes all SearXNG traffic explicitly through Tailscale
+    depends_on:
+      - tailscale
+    image: docker.io/searxng/searxng:latest
+    restart: unless-stopped
+    volumes:
+      - ./config:/etc/searxng
+      - ./data:/var/cache/searxng
+
+volumes:
+  tailscale_state: {}
